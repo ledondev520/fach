@@ -27,13 +27,13 @@ def parse_lipid_annotation(l):
 
     :return:    [lipid class, n_c, n_db]; list
     """
-    pattern = r"^[0-z]+ *\(*([OP]{1}-)*[dt]*\d+:\d+\)*"
-    # Check that the annotation has a valid format, otherwise move on to next lipid
-    if not re.match(pattern, l):
+    # Accept class names containing digits, spaces, or hyphens. The composition
+    # token is the stable part used for the heatmap dimensions.
+    composition_match = re.search(r"\d+:\d+", l)
+    if composition_match is None:
         return [None, None, None]
-    base_class = re.findall(r"^[0-z_]+", l)
-    assert len(base_class) == 1
-    base_class = base_class[0]
+    base_match = re.match(r"[A-Za-z0-9_]+", l)
+    base_class = base_match.group(0) if base_match else ""
     # Is this a ceramide?
     if re.search(r"\([dt]{1}\d+:\d+\/\d+:\d+(?:\(OH\))?\)", l):
         # Is this a phytoceramide?
@@ -59,8 +59,10 @@ def parse_lipid_annotation(l):
         composition = re.findall(r"\d+:\d+", l)[0]
     # This is probably a glycerophospholipid
     else:
-        lipid_class = base_class
-        composition = re.findall(r"\d+:\d+", l)[0]
+        # Keep the complete class label for names such as ``2-OH FA Cer``.
+        prefix = l[: composition_match.start()].strip()
+        lipid_class = re.sub(r"[\s-]+", "_", prefix) or base_class
+        composition = composition_match.group(0)
     # Is this a lyso-GPG?
     if re.search(r"\(sn[12]{1}\)", l):
         lipid_class += "_" + re.findall(r"\(sn[12]{1}\)", l)[0][1:-1]
